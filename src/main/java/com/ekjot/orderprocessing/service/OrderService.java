@@ -32,6 +32,7 @@ import java.util.List;
 public class OrderService {
     private final OrderRepository orderRepository;
     private final InventoryService inventoryService;
+    private final CustomerService customerService;
     private final ApplicationEventPublisher eventPublisher;
 
     private ShippingAddress mapToShippingAddress(ShippingAddressRequest shippingAddressRequest){
@@ -54,14 +55,18 @@ public class OrderService {
     }
 
 
-    public OrderService(OrderRepository orderRepository, InventoryService inventoryService, ApplicationEventPublisher eventPublisher){
+    public OrderService(OrderRepository orderRepository, InventoryService inventoryService, CustomerService customerService, ApplicationEventPublisher eventPublisher){
         this.orderRepository = orderRepository;
         this.inventoryService = inventoryService;
+        this.customerService = customerService;
         this.eventPublisher = eventPublisher;
     }
 
     @Transactional
     public OrderResponse createOrder(CreateOrderRequest request){
+        // Throws CustomerNotFoundException (404) before any stock is reserved
+        customerService.getCustomerById(request.getCustomerId());
+
         Order order = new Order();
         order.setCustomerId(request.getCustomerId());
         order.setStatus(OrderStatus.CREATED);
