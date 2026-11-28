@@ -26,8 +26,9 @@ public class NotificationService {
     private final CustomerService customerService;
     private final Map<NotificationChannel, NotificationSender> senders;
 
-    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+    private static final int MAX_RETRIES = 3;
 
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
     public NotificationService(NotificationRepository notificationRepository, CustomerService customerService, List<NotificationSender> senders){
         this.notificationRepository = notificationRepository;
@@ -77,22 +78,33 @@ public class NotificationService {
 
         notificationRepository.save(notification);
 
-        NotificationSender sender = senders.get(channel);
+        send(notification);
+    }
+
+    @Transactional
+    public void retryFailed(){
+        List<Notification> notifications = notificationRepository.findByStatusAndRetryCountLessThan(NotificationStatus.FAILED, MAX_RETRIES);
+
+        for(Notification notification: notifications){
+            // Counted before sending, so a failed attempt still uses up a retry
+            notification.setRetryCount(notification.getRetryCount() + 1);
+            send(notification);
+        }
+    }
+
+    // Callers are transactional, so these changes are saved at commit (dirty checking)
+    private void send(Notification notification){
         try{
-            sender.send(notification);
+            senders.get(notification.getChannel()).send(notification);
             notification.setStatus(NotificationStatus.SENT);
             notification.setSentAt(LocalDateTime.now());
-            log.info("Notification sent: id={} channel={} orderId={}", notification.getId(), channel, orderId);
+            notification.setLastError(null);
+            log.info("Notification sent: id={} channel={} orderId={}", notification.getId(), notification.getChannel(), notification.getOrderId());
         } catch (NotificationSendException e){
             notification.setStatus(NotificationStatus.FAILED);
             notification.setLastError(e.getMessage());
-            log.warn("Notification failed: id={} channel={} error={}", notification.getId(), channel, e.getMessage());
+            log.warn("Notification failed: id={} channel={} error={}", notification.getId(), notification.getChannel(), e.getMessage());
         }
         notification.setUpdatedAt(LocalDateTime.now());
-        notificationRepository.save(notification);
-
-
     }
-
-
 }
