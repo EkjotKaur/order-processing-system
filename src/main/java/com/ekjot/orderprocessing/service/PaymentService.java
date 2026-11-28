@@ -4,13 +4,16 @@ import com.ekjot.orderprocessing.dto.request.CreatePaymentRequest;
 import com.ekjot.orderprocessing.dto.response.PaymentResponse;
 import com.ekjot.orderprocessing.entity.Order;
 import com.ekjot.orderprocessing.entity.Payment;
+import com.ekjot.orderprocessing.enums.NotificationType;
 import com.ekjot.orderprocessing.enums.OrderStatus;
 import com.ekjot.orderprocessing.enums.PaymentStatus;
+import com.ekjot.orderprocessing.event.OrderEvent;
 import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.exception.InvalidPaymentStateException;
 import com.ekjot.orderprocessing.exception.PaymentAlreadyExistsException;
 import com.ekjot.orderprocessing.exception.PaymentNotFoundException;
 import com.ekjot.orderprocessing.repository.PaymentRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +25,12 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final OrderService orderService;
+    private final ApplicationEventPublisher eventPublisher;
+
+    private void publishPaymentEvent(Long orderId, NotificationType type){
+        Long customerId = orderService.getOrderById(orderId).getCustomerId();
+        eventPublisher.publishEvent(new OrderEvent(customerId, orderId, type));
+    }
 
     private PaymentResponse mapToPaymentResponse(Payment payment){
         return new PaymentResponse(payment.getId(), payment.getOrderId(), payment.getAmount(), payment.getPaymentMethod(), payment.getStatus(), payment.getPaymentGatewayTransactionId(), payment.getCreatedAt());
@@ -39,9 +48,10 @@ public class PaymentService {
         return paymentRepository.findByOrderIdAndStatus(orderId, PaymentStatus.SUCCESS).isPresent();
     }
 
-    public PaymentService(PaymentRepository paymentRepository, OrderService orderService){
+    public PaymentService(PaymentRepository paymentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher){
         this.paymentRepository = paymentRepository;
         this.orderService = orderService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -89,6 +99,8 @@ public class PaymentService {
         );
         payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
+        // Published first, so the customer hears "payment received" before "order confirmed"
+        publishPaymentEvent(orderId, NotificationType.PAYMENT_SUCCESS);
         orderService.confirmOrder(orderId);
         return mapToPaymentResponse(payment);
     }
@@ -105,6 +117,7 @@ public class PaymentService {
         );
         payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
+        publishPaymentEvent(payment.getOrderId(), NotificationType.PAYMENT_FAILED);
         return mapToPaymentResponse(payment);
     }
 }
