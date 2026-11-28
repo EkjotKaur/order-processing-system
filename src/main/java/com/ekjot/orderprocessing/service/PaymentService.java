@@ -79,7 +79,7 @@ public class PaymentService {
         Payment payment = getPaymentById(paymentId);
         Long orderId = payment.getOrderId();
 
-        if(!havePendingPayment(orderId)){
+        if(payment.getStatus() != PaymentStatus.PENDING){
             throw new InvalidPaymentStateException(paymentId, payment.getStatus());
         }
 
