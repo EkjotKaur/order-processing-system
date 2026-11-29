@@ -37,13 +37,13 @@ public class NotificationService {
     }
 
     @Transactional
-    public void notify(Long customerId, Long orderId, NotificationType type, String message){
+    public void notify(Long eventId, Long customerId, Long orderId, NotificationType type, String message){
         Customer customer = customerService.getCustomerById(customerId);
 
         Map<NotificationChannel, String> recipients = buildRecipients(customer);
 
         for(Map.Entry<NotificationChannel, String> entry: recipients.entrySet()) {
-            deliver(customerId, orderId, type, message, entry.getKey(), entry.getValue());
+            deliver(eventId, customerId, orderId, type, message, entry.getKey(), entry.getValue());
         }
 
     }
@@ -64,8 +64,9 @@ public class NotificationService {
         return recipients;
     }
 
-    private void deliver(Long customerId, Long orderId, NotificationType type, String message, NotificationChannel channel, String recipient){
+    private void deliver(Long eventId, Long customerId, Long orderId, NotificationType type, String message, NotificationChannel channel, String recipient){
         Notification notification = new Notification();
+        notification.setEventId(eventId);
         notification.setCustomerId(customerId);
         notification.setOrderId(orderId);
         notification.setType(type);
