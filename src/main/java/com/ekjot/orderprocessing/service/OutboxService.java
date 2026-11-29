@@ -32,9 +32,13 @@ public class OutboxService {
         Optional<OutboxEvent> outboxEvent = outboxEventRepository.findById(eventId);
         if(outboxEvent.isPresent()){
             OutboxEvent event = outboxEvent.get();
+            // Someone else may have handled it since findPending() returned it
+            if(event.getStatus() != OutboxStatus.PENDING){
+                return;
+            }
             OrderEvent orderEvent = new OrderEvent(event.getCustomerId(), event.getOrderId(), event.getType());
             String message = buildMessage(orderEvent);
-            notificationService.notify(orderEvent.customerId(), orderEvent.orderId(), orderEvent.type(), message);
+            notificationService.notify(event.getId(), orderEvent.customerId(), orderEvent.orderId(), orderEvent.type(), message);
             event.setStatus(OutboxStatus.PROCESSED);
             event.setProcessedAt(LocalDateTime.now());
             outboxEventRepository.save(event);
@@ -60,6 +64,10 @@ public class OutboxService {
         Optional<OutboxEvent> outboxEvent = outboxEventRepository.findById(eventId);
         if(outboxEvent.isPresent()){
             OutboxEvent event = outboxEvent.get();
+            // A failed duplicate attempt must not overwrite an event that already succeeded
+            if(event.getStatus() != OutboxStatus.PENDING){
+                return;
+            }
             event.setRetryCount(event.getRetryCount() + 1);
             if(event.getRetryCount() >= MAX_RETRIES){
                 event.setStatus(OutboxStatus.FAILED);

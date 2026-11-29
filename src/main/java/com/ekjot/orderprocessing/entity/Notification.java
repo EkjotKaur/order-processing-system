@@ -8,14 +8,19 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "notifications", indexes = {
-        @Index(name = "idx_notification_status_retry", columnList = "status, retryCount"),
-        @Index(name = "idx_notification_order", columnList = "orderId")
-})
+@Table(name = "notifications",
+        uniqueConstraints = @UniqueConstraint(name = "uk_notification_event_channel", columnNames = {"eventId", "channel"}),
+        indexes = {
+                @Index(name = "idx_notification_status_retry", columnList = "status, retryCount"),
+                @Index(name = "idx_notification_order", columnList = "orderId")
+        })
 public class Notification {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    // The outbox event that caused this notification. Null only on rows created before the outbox.
+    private Long eventId;
 
     @Column(nullable = false)
     private Long customerId;
@@ -157,5 +162,13 @@ public class Notification {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getEventId() {
+        return eventId;
+    }
+
+    public void setEventId(Long eventId) {
+        this.eventId = eventId;
     }
 }
