@@ -11,13 +11,15 @@ import com.ekjot.orderprocessing.entity.Order;
 import com.ekjot.orderprocessing.entity.OrderItem;
 import com.ekjot.orderprocessing.entity.ShippingAddress;
 import com.ekjot.orderprocessing.enums.FulfillmentStatus;
+import com.ekjot.orderprocessing.enums.NotificationType;
 import com.ekjot.orderprocessing.enums.OrderStatus;
 import com.ekjot.orderprocessing.enums.ProductStatus;
+import com.ekjot.orderprocessing.event.OrderEvent;
 import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.exception.OrderNotFoundException;
 import com.ekjot.orderprocessing.exception.ProductInactiveException;
 import com.ekjot.orderprocessing.repository.OrderRepository;
-import com.ekjot.orderprocessing.repository.ProductRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,8 @@ import java.util.List;
 public class OrderService {
     private final OrderRepository orderRepository;
     private final InventoryService inventoryService;
+    private final CustomerService customerService;
+    private final ApplicationEventPublisher eventPublisher;
 
     private ShippingAddress mapToShippingAddress(ShippingAddressRequest shippingAddressRequest){
         return new ShippingAddress(shippingAddressRequest.getName(), shippingAddressRequest.getPhone(), shippingAddressRequest.getLine1(), shippingAddressRequest.getLine2(), shippingAddressRequest.getCity(), shippingAddressRequest.getState(), shippingAddressRequest.getCountry(), shippingAddressRequest.getPincode());
@@ -51,13 +55,18 @@ public class OrderService {
     }
 
 
-    public OrderService(OrderRepository orderRepository, ProductRepository productRepository, InventoryService inventoryService){
+    public OrderService(OrderRepository orderRepository, InventoryService inventoryService, CustomerService customerService, ApplicationEventPublisher eventPublisher){
         this.orderRepository = orderRepository;
         this.inventoryService = inventoryService;
+        this.customerService = customerService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
     public OrderResponse createOrder(CreateOrderRequest request){
+        // Throws CustomerNotFoundException (404) before any stock is reserved
+        customerService.getCustomerById(request.getCustomerId());
+
         Order order = new Order();
         order.setCustomerId(request.getCustomerId());
         order.setStatus(OrderStatus.CREATED);
@@ -95,6 +104,7 @@ public class OrderService {
         order.setTotalAmount(totalPrice);
 
         orderRepository.save(order);
+        eventPublisher.publishEvent(new OrderEvent(request.getCustomerId(), order.getId(), NotificationType.ORDER_CREATED));
         return mapToOrderResponse(order);
     }
 
@@ -131,6 +141,7 @@ public class OrderService {
 
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
+        eventPublisher.publishEvent(new OrderEvent(order.getCustomerId(), order.getId(), NotificationType.ORDER_CONFIRMED));
     }
 
     @Transactional
@@ -148,6 +159,7 @@ public class OrderService {
 
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
+        eventPublisher.publishEvent(new OrderEvent(order.getCustomerId(), order.getId(), NotificationType.ORDER_CANCELLED));
 
         return mapToOrderResponse(order);
     }

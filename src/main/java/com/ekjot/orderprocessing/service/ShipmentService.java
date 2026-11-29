@@ -5,13 +5,16 @@ import com.ekjot.orderprocessing.dto.response.ShipmentResponse;
 import com.ekjot.orderprocessing.entity.Order;
 import com.ekjot.orderprocessing.entity.Shipment;
 import com.ekjot.orderprocessing.enums.FulfillmentStatus;
+import com.ekjot.orderprocessing.enums.NotificationType;
 import com.ekjot.orderprocessing.enums.OrderStatus;
 import com.ekjot.orderprocessing.enums.ShipmentStatus;
+import com.ekjot.orderprocessing.event.OrderEvent;
 import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.exception.InvalidShipmentStateException;
 import com.ekjot.orderprocessing.exception.ShipmentAlreadyExistsException;
 import com.ekjot.orderprocessing.exception.ShipmentNotFoundException;
 import com.ekjot.orderprocessing.repository.ShipmentRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +25,12 @@ public class ShipmentService {
 
     private final ShipmentRepository shipmentRepository;
     private final OrderService orderService;
+    private final ApplicationEventPublisher eventPublisher;
+
+    private void publishShipmentEvent(Long orderId, NotificationType type){
+        Long customerId = orderService.getOrderById(orderId).getCustomerId();
+        eventPublisher.publishEvent(new OrderEvent(customerId, orderId, type));
+    }
 
     private Shipment getShipmentByOrderId(Long orderId){
         return shipmentRepository.findByOrderId(orderId).orElseThrow(() -> new ShipmentNotFoundException(orderId));
@@ -41,9 +50,10 @@ public class ShipmentService {
         return new ShipmentResponse(shipment.getId(), shipment.getOrderId(), shipment.getStatus(), shipment.getCarrier(), shipment.getTrackingNumber(), shipment.getShippedAt(), shipment.getDeliveredAt(), shipment.getCreatedAt(), shipment.getUpdatedAt());
     }
 
-    public ShipmentService(ShipmentRepository shipmentRepository, OrderService orderService){
+    public ShipmentService(ShipmentRepository shipmentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher){
         this.shipmentRepository = shipmentRepository;
         this.orderService = orderService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -91,6 +101,7 @@ public class ShipmentService {
         orderService.updateFulfillmentStatus(orderId, FulfillmentStatus.SHIPPED);
         shipment.setShippedAt(LocalDateTime.now());
         shipmentRepository.save(shipment);
+        publishShipmentEvent(orderId, NotificationType.SHIPMENT_SHIPPED);
         return mapToShipmentResponse(shipment);
     }
 
@@ -100,6 +111,7 @@ public class ShipmentService {
         orderService.updateFulfillmentStatus(orderId, FulfillmentStatus.DELIVERED);
         shipment.setDeliveredAt(LocalDateTime.now());
         shipmentRepository.save(shipment);
+        publishShipmentEvent(orderId, NotificationType.SHIPMENT_DELIVERED);
         return mapToShipmentResponse(shipment);
     }
 
@@ -108,6 +120,7 @@ public class ShipmentService {
         Shipment shipment = updateShipmentStatus(orderId, ShipmentStatus.RETURNED);
         orderService.updateFulfillmentStatus(orderId, FulfillmentStatus.RETURNED);
         shipmentRepository.save(shipment);
+        publishShipmentEvent(orderId, NotificationType.SHIPMENT_RETURNED);
         return mapToShipmentResponse(shipment);
     }
 }
