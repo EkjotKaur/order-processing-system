@@ -14,8 +14,6 @@ import java.util.Optional;
 public class OutboxService {
     private final OutboxEventRepository outboxEventRepository;
 
-    private static final int MAX_RETRIES = 3;
-
     public OutboxService(OutboxEventRepository outboxEventRepository){
         this.outboxEventRepository = outboxEventRepository;
     }
@@ -33,10 +31,10 @@ public class OutboxService {
             if(event.getStatus() != OutboxStatus.PENDING){
                 return;
             }
+            // Publishing only fails when Kafka is unreachable, which is temporary, so the event stays PENDING
+            // and is retried until it succeeds. retryCount and lastError are kept for monitoring.
+            // (Permanent errors happen in the consumer and go to the dead-letter topic.)
             event.setRetryCount(event.getRetryCount() + 1);
-            if(event.getRetryCount() >= MAX_RETRIES){
-                event.setStatus(OutboxStatus.FAILED);
-            }
             if (error != null && error.length() > 500) {
                 error = error.substring(0, 500);
             }

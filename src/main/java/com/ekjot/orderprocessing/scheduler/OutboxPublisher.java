@@ -39,6 +39,9 @@ public class OutboxPublisher {
             } catch (Exception e){
                 log.warn("Could not process outbox event id={}", event.getId(), e);
                 outboxService.recordFailure(event.getId(), e.getMessage());
+                // Kafka is most likely down, so the remaining events would fail too (each waiting up to 60s).
+                // Stopping here also keeps events in order: a later event is never sent before an earlier one.
+                break;
             }
         }
     }
