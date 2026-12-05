@@ -14,6 +14,20 @@ spring:
       hibernate:
         format_sql: true
 
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Wait until the broker confirms the write, so "sent" really means stored
+      acks: all
+    consumer:
+      group-id: notification-service
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # A brand-new group starts from the oldest message instead of only new ones
+      auto-offset-reset: earliest
+
 logging:
   level:
     org.hibernate.SQL: DEBUG
