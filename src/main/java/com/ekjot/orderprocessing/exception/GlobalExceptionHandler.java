@@ -68,6 +68,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
     }
 
+    @ExceptionHandler(NoSuccessfulPaymentException.class)
+    public ResponseEntity<String> handleNoSuccessfulPaymentException(NoSuccessfulPaymentException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    }
+
     @ExceptionHandler(InvalidOrderStateException.class)
     public ResponseEntity<String> handleInvalidOrderStateException(InvalidOrderStateException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
