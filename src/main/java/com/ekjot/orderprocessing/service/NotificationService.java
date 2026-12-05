@@ -5,6 +5,7 @@ import com.ekjot.orderprocessing.entity.Notification;
 import com.ekjot.orderprocessing.enums.NotificationChannel;
 import com.ekjot.orderprocessing.enums.NotificationStatus;
 import com.ekjot.orderprocessing.enums.NotificationType;
+import com.ekjot.orderprocessing.event.OrderEventMessage;
 import com.ekjot.orderprocessing.exception.NotificationSendException;
 import com.ekjot.orderprocessing.repository.NotificationRepository;
 import com.ekjot.orderprocessing.service.notification.NotificationSender;
@@ -107,5 +108,19 @@ public class NotificationService {
             log.warn("Notification failed: id={} channel={} error={}", notification.getId(), notification.getChannel(), e.getMessage());
         }
         notification.setUpdatedAt(LocalDateTime.now());
+    }
+
+    public String buildMessage(OrderEventMessage event){
+        Long orderId = event.orderId();
+        return switch (event.type()){
+            case ORDER_CREATED -> "Your order #" + orderId + " has been placed.";
+            case ORDER_CONFIRMED -> "Your order #" + orderId + " is confirmed.";
+            case ORDER_CANCELLED -> "Your order #" + orderId + " has been cancelled.";
+            case PAYMENT_SUCCESS -> "Payment received for order #" + orderId + ".";
+            case PAYMENT_FAILED -> "Payment failed for order #" + orderId + ". Please try again.";
+            case SHIPMENT_SHIPPED -> "Your order #" + orderId + " has been shipped.";
+            case SHIPMENT_DELIVERED -> "Your order #" + orderId + " has been delivered.";
+            case SHIPMENT_RETURNED -> "Your order #" + orderId + " has been returned.";
+        };
     }
 }
