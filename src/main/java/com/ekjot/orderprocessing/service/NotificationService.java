@@ -118,6 +118,7 @@ public class NotificationService {
             case ORDER_CANCELLED -> "Your order #" + orderId + " has been cancelled.";
             case PAYMENT_SUCCESS -> "Payment received for order #" + orderId + ".";
             case PAYMENT_FAILED -> "Payment failed for order #" + orderId + ". Please try again.";
+            case PAYMENT_REFUNDED -> "Your payment for order #" + orderId + " has been refunded.";
             case SHIPMENT_SHIPPED -> "Your order #" + orderId + " has been shipped.";
             case SHIPMENT_DELIVERED -> "Your order #" + orderId + " has been delivered.";
             case SHIPMENT_RETURNED -> "Your order #" + orderId + " has been returned.";
