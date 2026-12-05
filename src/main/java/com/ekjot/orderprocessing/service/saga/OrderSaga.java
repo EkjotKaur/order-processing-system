@@ -1,0 +1,36 @@
+package com.ekjot.orderprocessing.service.saga;
+
+import com.ekjot.orderprocessing.dto.response.PaymentResponse;
+import com.ekjot.orderprocessing.entity.Order;
+import com.ekjot.orderprocessing.enums.OrderStatus;
+import com.ekjot.orderprocessing.service.InventoryService;
+import com.ekjot.orderprocessing.service.OrderService;
+import com.ekjot.orderprocessing.service.PaymentService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class OrderSaga {
+    private final OrderService orderService;
+    private final PaymentService paymentService;
+    private final InventoryService inventoryService;
+
+
+    public OrderSaga(OrderService orderService, PaymentService paymentService, InventoryService inventoryService){
+        this.orderService = orderService;
+        this.paymentService = paymentService;
+        this.inventoryService = inventoryService;
+    }
+
+    @Transactional
+    public PaymentResponse confirmPayment(Long paymentId){
+        PaymentResponse paymentResponse =  paymentService.confirmPayment(paymentId);
+        Order order = orderService.getOrderById(paymentResponse.getOrderId());
+        if(order.getStatus() == OrderStatus.CREATED){
+            orderService.confirmOrder(order.getId());
+        } else if(order.getStatus() == OrderStatus.CANCELLED){
+            return paymentService.refundPayment(order.getId());
+        }
+        return paymentResponse;
+    }
+}

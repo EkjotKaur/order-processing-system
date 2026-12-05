@@ -102,7 +102,6 @@ public class PaymentService {
         paymentRepository.save(payment);
         // Published first, so the customer hears "payment received" before "order confirmed"
         publishPaymentEvent(orderId, NotificationType.PAYMENT_SUCCESS);
-        orderService.confirmOrder(orderId);
         return mapToPaymentResponse(payment);
     }
 
