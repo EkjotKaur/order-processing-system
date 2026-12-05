@@ -11,4 +11,6 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     List<Notification> findByStatusAndRetryCountLessThan(NotificationStatus status, int maxRetries);
 
     List<Notification> findByOrderId(Long orderId);
+
+    boolean existsByEventId(Long eventId);
 }

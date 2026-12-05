@@ -9,9 +9,15 @@ import org.springframework.kafka.config.TopicBuilder;
 public class KafkaTopicConfig {
 
     public static final String ORDER_EVENTS_TOPIC = "order-events";
+    public static final String ORDER_EVENTS_DLT = "order-events.DLT";
 
     @Bean
     public NewTopic orderEventTopic(){
         return TopicBuilder.name(ORDER_EVENTS_TOPIC).partitions(1).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic orderEventDltTopic(){
+        return TopicBuilder.name(ORDER_EVENTS_DLT).partitions(1).replicas(1).build();
     }
 }

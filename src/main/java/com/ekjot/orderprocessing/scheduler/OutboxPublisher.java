@@ -34,7 +34,7 @@ public class OutboxPublisher {
             try{
                 OrderEventMessage message = new OrderEventMessage(event.getId(), event.getCustomerId(), event.getOrderId(), event.getType());
                 String json = jsonMapper.writeValueAsString(message);
-                template.send(KafkaTopicConfig.ORDER_EVENTS_TOPIC, String.valueOf(event.getOrderId()), json).get(10, TimeUnit.SECONDS);
+                template.send(KafkaTopicConfig.ORDER_EVENTS_TOPIC, String.valueOf(event.getOrderId()), json).get(15, TimeUnit.SECONDS);
                 outboxService.recordSuccess(event.getId());
             } catch (Exception e){
                 log.warn("Could not process outbox event id={}", event.getId(), e);

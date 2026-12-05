@@ -123,4 +123,8 @@ public class NotificationService {
             case SHIPMENT_RETURNED -> "Your order #" + orderId + " has been returned.";
         };
     }
+
+    public boolean doesEventExists(Long eventId){
+        return notificationRepository.existsByEventId(eventId);
+    }
 }
