@@ -80,5 +80,20 @@ public class OutboxService {
         }
     }
 
+    @Transactional
+    public void recordSuccess(Long eventId){
+        Optional<OutboxEvent> outboxEvent = outboxEventRepository.findById(eventId);
+        if(outboxEvent.isPresent()){
+            OutboxEvent event = outboxEvent.get();
+
+            if(event.getStatus() != OutboxStatus.PENDING){
+                return;
+            }
+            event.setStatus(OutboxStatus.PROCESSED);
+            event.setProcessedAt(LocalDateTime.now());
+            outboxEventRepository.save(event);
+        }
+    }
+
 
 }
