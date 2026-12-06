@@ -9,6 +9,8 @@ import com.ekjot.orderprocessing.entity.Product;
 import com.ekjot.orderprocessing.exception.*;
 import com.ekjot.orderprocessing.repository.InventoryRepository;
 import com.ekjot.orderprocessing.repository.ProductRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +56,12 @@ public class InventoryService {
         return mapToInventoryResponse(inventory);
     }
 
+    // Only the yes/no answer is cached, not the exact numbers. Reads inside orders use getInventoryByProductId, which always hits the database.
+    @Cacheable(cacheNames = "inStock", key = "#productId")
+    public Boolean isInStock(Long productId){
+        return getInventoryByProductId(productId).getAvailableQuantity() > 0;
+    }
+
     public InventoryResponse getInventory(Long productId){
         Inventory inventory = getInventoryByProductId(productId);
         return mapToInventoryResponse(inventory);
@@ -67,6 +75,7 @@ public class InventoryService {
         inventoryRepository.save(inventory);
     }
 
+    @CacheEvict(cacheNames = "inStock", key = "#request.productId")
     @Transactional
     public InventoryResponse increaseStock(UpdateInventoryStockRequest request){
         addAvailableQuantity(request.getProductId(), request.getQuantity());
@@ -84,6 +93,7 @@ public class InventoryService {
         return mapToInventoryResponse(savedInventory);
     }
 
+    @CacheEvict(cacheNames = "inStock", key = "#productId")
     @Transactional
     public Inventory reserveStock(Long productId, Integer quantity){
         Inventory inventory = getInventoryByProductId(productId);
@@ -97,6 +107,7 @@ public class InventoryService {
         return inventory;
     }
 
+    @CacheEvict(cacheNames = "inStock", key = "#request.productId")
     @Transactional
     public InventoryResponse reserveStock(UpdateInventoryStockRequest request){
         Long productId = request.getProductId();
@@ -105,6 +116,7 @@ public class InventoryService {
         return mapToInventoryResponse(inventory);
     }
 
+    @CacheEvict(cacheNames = "inStock", key = "#productId")
     @Transactional
     public void releaseReservation(Long productId, Integer quantity){
         Inventory inventory = getInventoryByProductId(productId);
@@ -117,6 +129,7 @@ public class InventoryService {
         inventoryRepository.save(inventory);
     }
 
+    @CacheEvict(cacheNames = "inStock", key = "#request.productId")
     @Transactional
     public InventoryResponse releaseReservation(UpdateInventoryStockRequest request){
         Long productId = request.getProductId();
@@ -144,6 +157,7 @@ public class InventoryService {
         return mapToInventoryResponse(getInventoryByProductId(productId));
     }
 
+    @CacheEvict(cacheNames = "inStock", key = "#productId")
     @Transactional
     public void returnStock(Long productId, Integer quantity){
         addAvailableQuantity(productId, quantity);

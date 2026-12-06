@@ -45,6 +45,8 @@ public class CacheConfig {
     public RedisCacheManagerBuilderCustomizer cacheExpiries(RedisCacheConfiguration defaults) {
         return builder -> builder
                 .withCacheConfiguration("product", defaults.entryTtl(Duration.ofHours(1)))
-                .withCacheConfiguration("shipment", defaults.entryTtl(Duration.ofSeconds(60)));
+                .withCacheConfiguration("shipment", defaults.entryTtl(Duration.ofSeconds(60)))
+                .withCacheConfiguration("order", defaults.entryTtl(Duration.ofSeconds(60)))
+                .withCacheConfiguration("inStock", defaults.entryTtl(Duration.ofSeconds(30)));
     }
 }
