@@ -10,6 +10,7 @@ import com.ekjot.orderprocessing.enums.PaymentStatus;
 import com.ekjot.orderprocessing.event.OrderEvent;
 import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.exception.InvalidPaymentStateException;
+import com.ekjot.orderprocessing.exception.NoSuccessfulPaymentException;
 import com.ekjot.orderprocessing.exception.PaymentAlreadyExistsException;
 import com.ekjot.orderprocessing.exception.PaymentNotFoundException;
 import com.ekjot.orderprocessing.repository.PaymentRepository;
@@ -101,7 +102,6 @@ public class PaymentService {
         paymentRepository.save(payment);
         // Published first, so the customer hears "payment received" before "order confirmed"
         publishPaymentEvent(orderId, NotificationType.PAYMENT_SUCCESS);
-        orderService.confirmOrder(orderId);
         return mapToPaymentResponse(payment);
     }
 
@@ -119,5 +119,16 @@ public class PaymentService {
         paymentRepository.save(payment);
         publishPaymentEvent(payment.getOrderId(), NotificationType.PAYMENT_FAILED);
         return mapToPaymentResponse(payment);
+    }
+
+    @Transactional
+    public PaymentResponse refundPayment(Long orderId){
+        Payment payment = paymentRepository.findByOrderIdAndStatus(orderId, PaymentStatus.SUCCESS).orElseThrow(() -> new NoSuccessfulPaymentException(orderId));
+        payment.setStatus(PaymentStatus.REFUNDED);
+        payment.setUpdatedAt(LocalDateTime.now());
+        paymentRepository.save(payment);
+        publishPaymentEvent(payment.getOrderId(), NotificationType.PAYMENT_REFUNDED);
+        return mapToPaymentResponse(payment);
+
     }
 }

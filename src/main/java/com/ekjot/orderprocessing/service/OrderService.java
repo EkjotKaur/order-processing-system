@@ -147,16 +147,10 @@ public class OrderService {
     @Transactional
     public OrderResponse cancelOrder(Long orderId){
         Order order = getOrderById(orderId);
-        if(order.getStatus()!=OrderStatus.CREATED){
+        if(order.getStatus()!=OrderStatus.CREATED && order.getStatus()!=OrderStatus.CONFIRMED || (order.getStatus() == OrderStatus.CONFIRMED && order.getFulfillmentStatus() != FulfillmentStatus.NOT_SHIPPED)){
             throw new InvalidOrderStateException(orderId, order.getStatus());
         }
         order.setStatus(OrderStatus.CANCELLED);
-
-        for(OrderItem orderItem: order.getOrderItems()) {
-            Long productId = orderItem.getProductId();
-            inventoryService.releaseReservation(productId, orderItem.getQuantity());
-        }
-
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
         eventPublisher.publishEvent(new OrderEvent(order.getCustomerId(), order.getId(), NotificationType.ORDER_CANCELLED));
@@ -172,5 +166,9 @@ public class OrderService {
         order.setUpdatedAt(LocalDateTime.now());
 
         orderRepository.save(order);
+    }
+
+    public List<Order> getStaleOrders(LocalDateTime time){
+        return orderRepository.findByStatusAndCreatedAtBefore(OrderStatus.CREATED, time);
     }
 }

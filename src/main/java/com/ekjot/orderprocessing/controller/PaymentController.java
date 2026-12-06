@@ -3,6 +3,7 @@ package com.ekjot.orderprocessing.controller;
 import com.ekjot.orderprocessing.dto.request.CreatePaymentRequest;
 import com.ekjot.orderprocessing.dto.response.PaymentResponse;
 import com.ekjot.orderprocessing.service.PaymentService;
+import com.ekjot.orderprocessing.service.saga.OrderSaga;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,9 +13,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/payments")
 public class PaymentController {
     private final PaymentService paymentService;
+    private final OrderSaga orderSaga;
 
-    public PaymentController(PaymentService paymentService){
+    public PaymentController(PaymentService paymentService, OrderSaga orderSaga){
         this.paymentService = paymentService;
+        this.orderSaga = orderSaga;
     }
 
     @PostMapping
@@ -30,7 +33,7 @@ public class PaymentController {
 
     @PostMapping("/{id}/confirm")
     public PaymentResponse confirmPayment(@PathVariable Long id){
-        return paymentService.confirmPayment(id);
+        return orderSaga.confirmPayment(id);
     }
 
     @PostMapping("/{id}/fail")

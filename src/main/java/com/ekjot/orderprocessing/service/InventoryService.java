@@ -59,15 +59,18 @@ public class InventoryService {
         return mapToInventoryResponse(inventory);
     }
 
+    private void addAvailableQuantity(Long productId, Integer quantity){
+        Inventory inventory = getInventoryByProductId(productId);
+
+        inventory.setAvailableQuantity(inventory.getAvailableQuantity() + quantity);
+        inventory.setUpdatedAt(LocalDateTime.now());
+        inventoryRepository.save(inventory);
+    }
+
     @Transactional
     public InventoryResponse increaseStock(UpdateInventoryStockRequest request){
-        Inventory inventory = getInventoryByProductId(request.getProductId());
-
-        inventory.setAvailableQuantity(inventory.getAvailableQuantity() + request.getQuantity());
-        inventory.setUpdatedAt(LocalDateTime.now());
-        Inventory savedInventory = inventoryRepository.save(inventory);
-
-        return mapToInventoryResponse(savedInventory);
+        addAvailableQuantity(request.getProductId(), request.getQuantity());
+        return mapToInventoryResponse(getInventoryByProductId(request.getProductId()));
     }
 
     @Transactional
@@ -139,5 +142,10 @@ public class InventoryService {
         confirmReservation(productId, request.getQuantity());
 
         return mapToInventoryResponse(getInventoryByProductId(productId));
+    }
+
+    @Transactional
+    public void returnStock(Long productId, Integer quantity){
+        addAvailableQuantity(productId, quantity);
     }
 }
