@@ -3,6 +3,7 @@ package com.ekjot.orderprocessing.controller;
 import com.ekjot.orderprocessing.dto.request.CreateOrderRequest;
 import com.ekjot.orderprocessing.dto.response.OrderResponse;
 import com.ekjot.orderprocessing.service.OrderService;
+import com.ekjot.orderprocessing.service.saga.OrderSaga;
 import jakarta.validation.Valid;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.http.HttpStatus;
@@ -15,9 +16,11 @@ import java.util.List;
 @RequestMapping("/orders")
 public class OrderController {
     private final OrderService orderService;
+    private final OrderSaga orderSaga;
 
-    public OrderController(OrderService orderService){
+    public OrderController(OrderService orderService, OrderSaga orderSaga){
         this.orderService = orderService;
+        this.orderSaga = orderSaga;
     }
 
     @PostMapping
@@ -38,6 +41,6 @@ public class OrderController {
 
     @PostMapping("/{id}/cancel")
     public OrderResponse cancelOrder(@PathVariable Long id){
-        return orderService.cancelOrder(id);
+        return orderSaga.cancelOrder(id);
     }
 }

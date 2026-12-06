@@ -1,8 +1,12 @@
 package com.ekjot.orderprocessing.service.saga;
 
+import com.ekjot.orderprocessing.dto.response.OrderResponse;
 import com.ekjot.orderprocessing.dto.response.PaymentResponse;
 import com.ekjot.orderprocessing.entity.Order;
+import com.ekjot.orderprocessing.entity.OrderItem;
+import com.ekjot.orderprocessing.enums.FulfillmentStatus;
 import com.ekjot.orderprocessing.enums.OrderStatus;
+import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.service.InventoryService;
 import com.ekjot.orderprocessing.service.OrderService;
 import com.ekjot.orderprocessing.service.PaymentService;
@@ -32,5 +36,29 @@ public class OrderSaga {
             return paymentService.refundPayment(order.getId());
         }
         return paymentResponse;
+    }
+
+    @Transactional
+    public OrderResponse cancelOrder(Long orderId){
+        Order order = orderService.getOrderById(orderId);
+        OrderStatus status = order.getStatus();
+
+        OrderResponse orderResponse = orderService.cancelOrder(orderId);
+        for(OrderItem orderItem: order.getOrderItems()) {
+            Long productId = orderItem.getProductId();
+            if(status == OrderStatus.CREATED){
+                inventoryService.releaseReservation(productId, orderItem.getQuantity());
+            } else {
+                inventoryService.returnStock(productId, orderItem.getQuantity());
+            }
+
+        }
+
+        if(status == OrderStatus.CONFIRMED){
+            paymentService.refundPayment(orderId);
+        }
+
+        return orderResponse;
+
     }
 }
