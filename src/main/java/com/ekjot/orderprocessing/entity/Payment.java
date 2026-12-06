@@ -15,6 +15,7 @@ public class Payment {
     private Long id;
 
     @Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
     private Long version;
 
     private Long orderId;

@@ -95,6 +95,19 @@ public class ShipmentService {
         return mapToShipmentResponse(shipment);
     }
 
+    // Called by OrderSaga when a paid order is cancelled. An order may have no shipment yet; then there is nothing to do.
+    @Transactional
+    public void cancelShipment(Long orderId){
+        shipmentRepository.findByOrderId(orderId).ifPresent(shipment -> {
+            if(!shipment.getStatus().canTransitionTo(ShipmentStatus.CANCELLED)){
+                throw new InvalidShipmentStateException(orderId, shipment.getStatus());
+            }
+            shipment.setStatus(ShipmentStatus.CANCELLED);
+            shipment.setUpdatedAt(LocalDateTime.now());
+            shipmentRepository.save(shipment);
+        });
+    }
+
     @Transactional
     public ShipmentResponse shipShipment(Long orderId){
         Shipment shipment = updateShipmentStatus(orderId, ShipmentStatus.SHIPPED);

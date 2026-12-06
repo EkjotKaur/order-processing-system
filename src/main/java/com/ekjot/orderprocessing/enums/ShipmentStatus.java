@@ -5,14 +5,15 @@ public enum ShipmentStatus {
     PACKED,
     SHIPPED,
     DELIVERED,
-    RETURNED;
+    RETURNED,
+    CANCELLED;
 
     public boolean canTransitionTo(ShipmentStatus next){
         return switch (this){
-            case CREATED -> next == PACKED;
-            case PACKED -> next == SHIPPED;
+            case CREATED -> next == PACKED || next == CANCELLED;
+            case PACKED -> next == SHIPPED || next == CANCELLED;
             case SHIPPED -> next == DELIVERED || next == RETURNED;
-            case DELIVERED, RETURNED -> false;
+            case DELIVERED, RETURNED, CANCELLED -> false;
         };
     }
 }

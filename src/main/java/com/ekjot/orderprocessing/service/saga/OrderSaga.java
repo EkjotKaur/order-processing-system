@@ -8,6 +8,7 @@ import com.ekjot.orderprocessing.enums.OrderStatus;
 import com.ekjot.orderprocessing.service.InventoryService;
 import com.ekjot.orderprocessing.service.OrderService;
 import com.ekjot.orderprocessing.service.PaymentService;
+import com.ekjot.orderprocessing.service.ShipmentService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,12 +17,14 @@ public class OrderSaga {
     private final OrderService orderService;
     private final PaymentService paymentService;
     private final InventoryService inventoryService;
+    private final ShipmentService shipmentService;
 
 
-    public OrderSaga(OrderService orderService, PaymentService paymentService, InventoryService inventoryService){
+    public OrderSaga(OrderService orderService, PaymentService paymentService, InventoryService inventoryService, ShipmentService shipmentService){
         this.orderService = orderService;
         this.paymentService = paymentService;
         this.inventoryService = inventoryService;
+        this.shipmentService = shipmentService;
     }
 
     @Transactional
@@ -54,6 +57,8 @@ public class OrderSaga {
 
         if(status == OrderStatus.CONFIRMED){
             paymentService.refundPayment(orderId);
+            // A shipment may exist but not have left the warehouse yet; stop it so it cannot be shipped
+            shipmentService.cancelShipment(orderId);
         }
 
         return orderResponse;
