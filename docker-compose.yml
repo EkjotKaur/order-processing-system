@@ -4,3 +4,8 @@ services:
     container_name: order-kafka
     ports:
       - "127.0.0.1:9092:9092"
+  redis:
+    image: redis:7
+    container_name: order-redis
+    ports:
+      - "127.0.0.1:6379:6379"
