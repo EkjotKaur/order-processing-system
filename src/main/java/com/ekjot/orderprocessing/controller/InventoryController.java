@@ -30,6 +30,11 @@ public class InventoryController {
        return inventoryService.getInventory(productId);
     }
 
+    @GetMapping("/{productId}/in-stock")
+    public Boolean isInStock(@PathVariable Long productId){
+        return inventoryService.isInStock(productId);
+    }
+
     @PutMapping("/stock")
     public ResponseEntity<InventoryResponse> updateInventory(@Valid @RequestBody UpdateInventoryStockRequest request){
         InventoryResponse response = inventoryService.increaseStock(request);

@@ -14,6 +14,8 @@ import com.ekjot.orderprocessing.exception.InvalidShipmentStateException;
 import com.ekjot.orderprocessing.exception.ShipmentAlreadyExistsException;
 import com.ekjot.orderprocessing.exception.ShipmentNotFoundException;
 import com.ekjot.orderprocessing.repository.ShipmentRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,11 +85,13 @@ public class ShipmentService {
         return mapToShipmentResponse(shipment);
     }
 
+    @Cacheable(cacheNames = "shipment", key = "#orderId")
     public ShipmentResponse getShipment(Long orderId){
         Shipment shipment = getShipmentByOrderId(orderId);
         return mapToShipmentResponse(shipment);
     }
 
+    @CacheEvict(cacheNames = "shipment", key = "#orderId")
     @Transactional
     public ShipmentResponse packShipment(Long orderId){
         Shipment shipment = updateShipmentStatus(orderId, ShipmentStatus.PACKED);
@@ -95,6 +99,7 @@ public class ShipmentService {
         return mapToShipmentResponse(shipment);
     }
 
+    @CacheEvict(cacheNames = "shipment", key = "#orderId")
     // Called by OrderSaga when a paid order is cancelled. An order may have no shipment yet; then there is nothing to do.
     @Transactional
     public void cancelShipment(Long orderId){
@@ -108,6 +113,7 @@ public class ShipmentService {
         });
     }
 
+    @CacheEvict(cacheNames = "shipment", key = "#orderId")
     @Transactional
     public ShipmentResponse shipShipment(Long orderId){
         Shipment shipment = updateShipmentStatus(orderId, ShipmentStatus.SHIPPED);
@@ -118,6 +124,7 @@ public class ShipmentService {
         return mapToShipmentResponse(shipment);
     }
 
+    @CacheEvict(cacheNames = "shipment", key = "#orderId")
     @Transactional
     public ShipmentResponse deliverShipment(Long orderId){
         Shipment shipment = updateShipmentStatus(orderId, ShipmentStatus.DELIVERED);
@@ -128,6 +135,7 @@ public class ShipmentService {
         return mapToShipmentResponse(shipment);
     }
 
+    @CacheEvict(cacheNames = "shipment", key = "#orderId")
     @Transactional
     public ShipmentResponse returnShipment(Long orderId){
         Shipment shipment = updateShipmentStatus(orderId, ShipmentStatus.RETURNED);

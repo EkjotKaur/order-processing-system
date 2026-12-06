@@ -19,6 +19,8 @@ import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.exception.OrderNotFoundException;
 import com.ekjot.orderprocessing.exception.ProductInactiveException;
 import com.ekjot.orderprocessing.repository.OrderRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,6 +114,7 @@ public class OrderService {
        return orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
+    @Cacheable(cacheNames = "order", key = "#orderId")
     public OrderResponse getOrder(Long orderId){
         return mapToOrderResponse(getOrderById(orderId));
     }
@@ -126,6 +129,7 @@ public class OrderService {
         return responses;
     }
 
+    @CacheEvict(cacheNames = "order", key = "#orderId")
     @Transactional
     public void confirmOrder(Long orderId){
         Order order = orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
@@ -144,6 +148,7 @@ public class OrderService {
         eventPublisher.publishEvent(new OrderEvent(order.getCustomerId(), order.getId(), NotificationType.ORDER_CONFIRMED));
     }
 
+    @CacheEvict(cacheNames = "order", key = "#orderId")
     @Transactional
     public OrderResponse cancelOrder(Long orderId){
         Order order = getOrderById(orderId);
@@ -158,6 +163,7 @@ public class OrderService {
         return mapToOrderResponse(order);
     }
 
+    @CacheEvict(cacheNames = "order", key = "#orderId")
     @Transactional
     public void updateFulfillmentStatus(Long orderId, FulfillmentStatus status){
         Order order = getOrderById(orderId);
