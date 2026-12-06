@@ -167,4 +167,8 @@ public class OrderService {
 
         orderRepository.save(order);
     }
+
+    public List<Order> getStaleOrders(LocalDateTime time){
+        return orderRepository.findByStatusAndCreatedAtBefore(OrderStatus.CREATED, time);
+    }
 }
