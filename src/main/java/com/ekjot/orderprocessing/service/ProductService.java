@@ -7,6 +7,8 @@ import com.ekjot.orderprocessing.entity.Product;
 import com.ekjot.orderprocessing.enums.ProductStatus;
 import com.ekjot.orderprocessing.exception.ProductNotFoundException;
 import com.ekjot.orderprocessing.repository.ProductRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,11 +41,13 @@ public class ProductService {
         return mapToProductResponse(product);
     }
 
+    @Cacheable(cacheNames = "product", key="#id")
     public ProductResponse getProduct(Long id){
         Product product = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
         return mapToProductResponse(product);
     }
 
+    @CacheEvict(cacheNames = "product", key="#id")
     @Transactional
     public ProductResponse updateProduct(Long id, UpdateProductRequest request){
         Product product = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
@@ -59,6 +63,7 @@ public class ProductService {
         return mapToProductResponse(product);
     }
 
+    @CacheEvict(cacheNames = "product", key="#id")
     @Transactional
     public void deleteProduct(Long id){
         Product product = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
