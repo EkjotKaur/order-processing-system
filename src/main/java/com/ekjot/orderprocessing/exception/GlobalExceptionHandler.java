@@ -1,5 +1,6 @@
 package com.ekjot.orderprocessing.exception;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -71,6 +72,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoSuccessfulPaymentException.class)
     public ResponseEntity<String> handleNoSuccessfulPaymentException(NoSuccessfulPaymentException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    }
+
+    // Two requests changed the same row at the same time (@Version check failed); the loser is rolled back
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<String> handleOptimisticLockingFailure(OptimisticLockingFailureException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body("The order was changed by another request, please retry.");
     }
 
     @ExceptionHandler(InvalidOrderStateException.class)
