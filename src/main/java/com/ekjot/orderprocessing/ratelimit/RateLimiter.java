@@ -25,10 +25,9 @@ public class RateLimiter {
         String key = "rate:" + ruleName + ":" + userId + ":" + windowNumber;
 
         try{
+            // Create the counter together with its TTL, so a key can never be left without one
+            redis.opsForValue().setIfAbsent(key, "0", rule.window());
             Long count = redis.opsForValue().increment(key);
-            if(count==1){
-                redis.expire(key, rule.window());
-            }
             return count <= rule.requests();
         } catch(Exception e){
             log.warn("Rate limit check failed, allowing request: {}", e.getMessage());
