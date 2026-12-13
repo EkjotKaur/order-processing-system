@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
 
 @Component
 public class RateLimitInterceptor implements HandlerInterceptor {
@@ -17,6 +18,21 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         this.properties = properties;
     }
 
+    private String ruleNameFor(HttpServletRequest request) {
+        // the mapping that matched, e.g. "/orders/{id}/cancel", not "/orders/25/cancel"
+        String path = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+
+        return switch (request.getMethod() + " " + path) {
+            case "POST /customers" -> "register-customer";
+            case "POST /orders" -> "create-order";
+            case "GET /orders/{id}" -> "fetch-order";
+            case "POST /orders/{id}/cancel" -> "cancel-order";
+            case "POST /payments" -> "payment";
+            case "GET /shipments/order/{orderId}" -> "fetch-tracking";
+            default -> "default";
+        };
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception{
         if(!properties.enabled()) {
@@ -24,11 +40,13 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         }
 
         String userId = request.getHeader("X-Customer-Id");
-        if(userId==null || userId.isBlank()){
+        String ruleName = ruleNameFor(request);
+
+        if(ruleName.equals("register-customer") || userId==null || userId.isBlank()){
             userId = request.getRemoteAddr();
         }
 
-        if(rateLimiter.isAllowed(userId, "default")) {
+        if(rateLimiter.isAllowed(userId, ruleName)) {
             return true;
         }
 
