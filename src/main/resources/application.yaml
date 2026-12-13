@@ -74,6 +74,7 @@ rate-limit:
 payment-gateway:
   delay: 0ms
   fail: false
+  timeout: 2s        # longest we wait for the gateway before giving up
 
 logging:
   level:
