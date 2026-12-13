@@ -44,6 +44,32 @@ spring:
       # A brand-new group starts from the oldest message instead of only new ones
       auto-offset-reset: earliest
 
+# Rate limiting: each rule allows `requests` calls per user within `window`. Set enabled=false to switch it off (e.g. for load tests).
+rate-limit:
+  enabled: true
+  default-rule:            # applies to every endpoint that has no rule of its own
+    requests: 120
+    window: 1m
+  rules:
+    register-customer:     # sign-up is public (no customer id yet), so this one is counted per IP address
+      requests: 5
+      window: 1h
+    create-order:
+      requests: 10
+      window: 1h
+    fetch-order:
+      requests: 60
+      window: 1m
+    cancel-order:
+      requests: 10
+      window: 1h
+    payment:
+      requests: 10
+      window: 1h
+    fetch-tracking:
+      requests: 30
+      window: 1m
+
 logging:
   level:
     org.hibernate.SQL: DEBUG
