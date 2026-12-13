@@ -70,6 +70,11 @@ rate-limit:
       requests: 30
       window: 1m
 
+# Fake payment company: raise delay or set fail=true to test timeouts and the circuit breaker
+payment-gateway:
+  delay: 0ms
+  fail: false
+
 logging:
   level:
     org.hibernate.SQL: DEBUG

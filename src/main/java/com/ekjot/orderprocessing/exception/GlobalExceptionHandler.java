@@ -59,6 +59,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
     }
 
+    @ExceptionHandler(PaymentGatewayException.class)
+    public ResponseEntity<String> handlePaymentGatewayException(PaymentGatewayException e){
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(e.getMessage());
+    }
+
     @ExceptionHandler(PaymentFailedException.class)
     public ResponseEntity<String> handlePaymentFailedException(PaymentFailedException e){
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());

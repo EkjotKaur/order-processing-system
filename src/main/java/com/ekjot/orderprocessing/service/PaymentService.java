@@ -13,13 +13,13 @@ import com.ekjot.orderprocessing.exception.InvalidPaymentStateException;
 import com.ekjot.orderprocessing.exception.NoSuccessfulPaymentException;
 import com.ekjot.orderprocessing.exception.PaymentAlreadyExistsException;
 import com.ekjot.orderprocessing.exception.PaymentNotFoundException;
+import com.ekjot.orderprocessing.gateway.FakePaymentGateway;
 import com.ekjot.orderprocessing.repository.PaymentRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Service
 public class PaymentService {
@@ -27,6 +27,7 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final OrderService orderService;
     private final ApplicationEventPublisher eventPublisher;
+    private final FakePaymentGateway paymentGateway;
 
     private void publishPaymentEvent(Long orderId, NotificationType type){
         Long customerId = orderService.getOrderById(orderId).getCustomerId();
@@ -49,10 +50,11 @@ public class PaymentService {
         return paymentRepository.findByOrderIdAndStatus(orderId, PaymentStatus.SUCCESS).isPresent();
     }
 
-    public PaymentService(PaymentRepository paymentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher){
+    public PaymentService(PaymentRepository paymentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher, FakePaymentGateway paymentGateway){
         this.paymentRepository = paymentRepository;
         this.orderService = orderService;
         this.eventPublisher = eventPublisher;
+        this.paymentGateway = paymentGateway;
     }
 
     @Transactional
@@ -75,6 +77,9 @@ public class PaymentService {
         payment.setCreatedAt(now);
         payment.setUpdatedAt(now);
 
+        // The gateway gives the transaction id when the payment starts; if it fails, nothing is saved
+        payment.setPaymentGatewayTransactionId(paymentGateway.startPayment(orderId, payment.getAmount()));
+
         paymentRepository.save(payment);
 
         return mapToPaymentResponse(payment);
@@ -95,9 +100,6 @@ public class PaymentService {
         }
 
         payment.setStatus(PaymentStatus.SUCCESS);
-        payment.setPaymentGatewayTransactionId(
-                "PAY-" + UUID.randomUUID()
-        );
         payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
         // Published first, so the customer hears "payment received" before "order confirmed"
@@ -112,9 +114,6 @@ public class PaymentService {
             throw new InvalidPaymentStateException(paymentId, payment.getStatus());
         }
         payment.setStatus(PaymentStatus.FAILED);
-        payment.setPaymentGatewayTransactionId(
-                "PAY-" + UUID.randomUUID()
-        );
         payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
         publishPaymentEvent(payment.getOrderId(), NotificationType.PAYMENT_FAILED);
