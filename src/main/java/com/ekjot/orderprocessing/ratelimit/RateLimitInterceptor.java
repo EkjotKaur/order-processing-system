@@ -50,6 +50,10 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        long window = properties.ruleFor(ruleName).window().getSeconds();
+        long wait = window - (System.currentTimeMillis() / 1000) % window;
+        response.setHeader("Retry-After", String.valueOf(wait));
+
         response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.getWriter().write("Too many requests, please try again later.");
         return false;
