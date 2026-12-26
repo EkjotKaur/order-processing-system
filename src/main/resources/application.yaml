@@ -76,6 +76,16 @@ payment-gateway:
   fail: false
   timeout: 2s        # longest we wait for the gateway before giving up
 
+resilience4j:
+  circuitbreaker:
+    instances:
+      paymentGateway:          # our name for this breaker
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+
 logging:
   level:
     org.hibernate.SQL: DEBUG

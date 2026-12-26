@@ -1,6 +1,8 @@
 package com.ekjot.orderprocessing.gateway;
 
 import com.ekjot.orderprocessing.exception.PaymentGatewayException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -13,10 +15,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 
 // Stands in for an outside payment company, so we can make it slow or broken on purpose
 @Component
 public class FakePaymentGateway {
+
+    private static final Logger log = LoggerFactory.getLogger(FakePaymentGateway.class);
 
     private final Duration delay;
     private final boolean fail;
@@ -32,6 +37,7 @@ public class FakePaymentGateway {
         this.timeout = timeout;
     }
 
+    @CircuitBreaker(name = "paymentGateway", fallbackMethod = "paymentFallback")
     public String startPayment(Long orderId, BigDecimal amount){
         Future<String> call = executor.submit(() -> callGateway(orderId));
         try {
@@ -46,6 +52,12 @@ public class FakePaymentGateway {
             Thread.currentThread().interrupt();
             throw new PaymentGatewayException(orderId);
         }
+    }
+
+    // Runs when the call fails or the circuit is open. We never invent a success, so the caller gets 503
+    private String paymentFallback(Long orderId, BigDecimal amount, Throwable cause){
+        log.warn("Payment gateway call failed for order {}: {}", orderId, cause.toString());
+        throw new PaymentGatewayException(orderId);
     }
 
     // The pretend remote call
