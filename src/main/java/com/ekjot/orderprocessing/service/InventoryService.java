@@ -96,14 +96,12 @@ public class InventoryService {
     @CacheEvict(cacheNames = "inStock", key = "#productId")
     @Transactional
     public Inventory reserveStock(Long productId, Integer quantity){
+        int updated = inventoryRepository.reserve(productId, quantity, LocalDateTime.now());
+        // Read after the update, so the caller sees the new quantities (throws if the product has no inventory)
         Inventory inventory = getInventoryByProductId(productId);
-        if(quantity>inventory.getAvailableQuantity()){
+        if(updated == 0){
             throw new InsufficientInventoryException(productId);
         }
-        inventory.setAvailableQuantity(inventory.getAvailableQuantity() - quantity);
-        inventory.setReservedQuantity(inventory.getReservedQuantity() + quantity);
-        inventory.setUpdatedAt(LocalDateTime.now());
-        inventoryRepository.save(inventory);
         return inventory;
     }
 
