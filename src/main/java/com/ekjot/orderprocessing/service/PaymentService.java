@@ -14,7 +14,7 @@ import com.ekjot.orderprocessing.exception.NoSuccessfulPaymentException;
 import com.ekjot.orderprocessing.exception.PaymentAlreadyExistsException;
 import com.ekjot.orderprocessing.exception.PaymentGatewayException;
 import com.ekjot.orderprocessing.exception.PaymentNotFoundException;
-import com.ekjot.orderprocessing.gateway.FakePaymentGateway;
+import com.ekjot.orderprocessing.gateway.PaymentGatewayClient;
 import com.ekjot.orderprocessing.repository.PaymentRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -28,7 +28,7 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final OrderService orderService;
     private final ApplicationEventPublisher eventPublisher;
-    private final FakePaymentGateway paymentGateway;
+    private final PaymentGatewayClient paymentGateway;
 
     private void publishPaymentEvent(Long orderId, NotificationType type){
         Long customerId = orderService.getOrderById(orderId).getCustomerId();
@@ -51,7 +51,7 @@ public class PaymentService {
         return paymentRepository.findByOrderIdAndStatus(orderId, PaymentStatus.SUCCESS).isPresent();
     }
 
-    public PaymentService(PaymentRepository paymentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher, FakePaymentGateway paymentGateway){
+    public PaymentService(PaymentRepository paymentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher, PaymentGatewayClient paymentGateway){
         this.paymentRepository = paymentRepository;
         this.orderService = orderService;
         this.eventPublisher = eventPublisher;
