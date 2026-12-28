@@ -70,6 +70,31 @@ rate-limit:
       requests: 30
       window: 1m
 
+# Fake payment company: raise delay or set fail=true to test timeouts and the circuit breaker
+payment-gateway:
+  delay: 0ms
+  fail: false
+  timeout: 2s        # longest we wait for the gateway before giving up
+  fail-first-calls: 0   # make the first N calls fail, then work (to test retry)
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      paymentGateway:          # our name for this breaker
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+  retry:
+    instances:
+      paymentGateway:
+        max-attempts: 3        # the first try plus 2 retries
+        wait-duration: 500ms   # pause between tries
+        # An open circuit means "don't call", so retrying it would only waste time
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+
 logging:
   level:
     org.hibernate.SQL: DEBUG
