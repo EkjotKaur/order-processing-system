@@ -12,6 +12,7 @@ import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.exception.InvalidPaymentStateException;
 import com.ekjot.orderprocessing.exception.NoSuccessfulPaymentException;
 import com.ekjot.orderprocessing.exception.PaymentAlreadyExistsException;
+import com.ekjot.orderprocessing.exception.PaymentGatewayException;
 import com.ekjot.orderprocessing.exception.PaymentNotFoundException;
 import com.ekjot.orderprocessing.gateway.FakePaymentGateway;
 import com.ekjot.orderprocessing.repository.PaymentRepository;
@@ -57,7 +58,8 @@ public class PaymentService {
         this.paymentGateway = paymentGateway;
     }
 
-    @Transactional
+    // Not @Transactional on purpose: the PENDING payment is saved (and committed) first, then the gateway is called with
+    // no transaction open. So a charge always has a record, and no database connection is held while we wait for the gateway.
     public PaymentResponse createPayment(CreatePaymentRequest request){
         Long orderId = request.getOrderId();
         Order order = orderService.getOrderById(orderId);
@@ -77,9 +79,19 @@ public class PaymentService {
         payment.setCreatedAt(now);
         payment.setUpdatedAt(now);
 
-        // The gateway gives the transaction id when the payment starts; if it fails, nothing is saved
-        payment.setPaymentGatewayTransactionId(paymentGateway.startPayment(orderId, payment.getAmount()));
+        paymentRepository.save(payment);
 
+        try {
+            // The gateway gives the transaction id when the payment starts
+            payment.setPaymentGatewayTransactionId(paymentGateway.startPayment(orderId, payment.getAmount()));
+        } catch (PaymentGatewayException e) {
+            // Mark it FAILED so the customer can try again (a PENDING payment would block a new one)
+            payment.setStatus(PaymentStatus.FAILED);
+            payment.setUpdatedAt(LocalDateTime.now());
+            paymentRepository.save(payment);
+            throw e;
+        }
+        payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
 
         return mapToPaymentResponse(payment);
