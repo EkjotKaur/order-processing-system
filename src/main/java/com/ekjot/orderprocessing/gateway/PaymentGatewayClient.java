@@ -5,11 +5,13 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,7 +42,18 @@ public class PaymentGatewayClient {
     @Retry(name = "paymentGateway", fallbackMethod = "paymentFallback")
     @CircuitBreaker(name = "paymentGateway")
     public String startPayment(Long orderId, BigDecimal amount){
-        Future<String> call = executor.submit(() -> gateway.callGateway(orderId));
+        Map<String, String> context = MDC.getCopyOfContextMap();
+        Future<String> call = executor.submit(() -> {
+            if(context!=null){
+                MDC.setContextMap(context);
+            }
+            try{
+                return gateway.callGateway(orderId);
+            } finally {
+                MDC.clear();
+            }
+        });
+
         try {
             return call.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
