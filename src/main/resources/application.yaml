@@ -102,7 +102,8 @@ management:
         include: health,info,metrics,prometheus
   endpoint:
     health:
-      show-details: always
+      # No login in this app yet, so details (disk path, DB and Redis info) are hidden; the status is still shown
+      show-details: when-authorized
       group:
         readiness:
           include: readinessState,db
@@ -112,4 +113,4 @@ logging:
     level: "%5p [%X{requestId:-}]"
   level:
     org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE
+    # Bind values (names, phones, addresses) are logged only with the "dev" profile, see application-dev.yaml

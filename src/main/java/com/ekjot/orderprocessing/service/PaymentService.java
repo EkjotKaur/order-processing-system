@@ -106,6 +106,8 @@ public class PaymentService {
             payment.setStatus(PaymentStatus.FAILED);
             payment.setUpdatedAt(LocalDateTime.now());
             paymentRepository.save(payment);
+            // No transaction here (the save above is already committed), so count right away
+            meterRegistry.counter("payments", "result", "failed").increment();
             throw e;
         }
         payment.setUpdatedAt(LocalDateTime.now());

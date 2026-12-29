@@ -18,20 +18,23 @@ import java.util.UUID;
 public class RequestIdFilter extends OncePerRequestFilter {
 
     private static final String HEADER = "X-Request-Id";
+    // Same name as %X{requestId} in the logging pattern in application.yaml
+    static final String MDC_KEY = "requestId";
 
     @Override
     protected void  doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException{
         String requestId = request.getHeader(HEADER);
         if(requestId==null || !requestId.matches("[A-Za-z0-9-]{1,64}")){
-            requestId = UUID.randomUUID().toString().substring(0,8);
+            // 16 hex characters (64 bits), so two requests are very unlikely to share an id
+            requestId = UUID.randomUUID().toString().replace("-", "").substring(0,16);
         }
 
-        MDC.put("requestId", requestId);
+        MDC.put(MDC_KEY, requestId);
         response.setHeader(HEADER, requestId);
         try{
             chain.doFilter(request, response);
         } finally {
-            MDC.remove("requestId");
+            MDC.remove(MDC_KEY);
         }
 
 
