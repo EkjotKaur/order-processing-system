@@ -9,3 +9,19 @@ services:
     container_name: order-redis
     ports:
       - "127.0.0.1:6379:6379"
+  prometheus:
+    image: prom/prometheus
+    container_name: order-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+  grafana:
+    image: grafana/grafana
+    container_name: order-grafana
+    ports:
+      - "3000:3000"
+
+
+
+
