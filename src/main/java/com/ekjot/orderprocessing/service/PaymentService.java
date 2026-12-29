@@ -21,6 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class PaymentService {
@@ -29,6 +32,18 @@ public class PaymentService {
     private final OrderService orderService;
     private final ApplicationEventPublisher eventPublisher;
     private final PaymentGatewayClient paymentGateway;
+
+    private final MeterRegistry meterRegistry;
+
+
+    public PaymentService(PaymentRepository paymentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher, PaymentGatewayClient paymentGateway, MeterRegistry meterRegistry){
+        this.paymentRepository = paymentRepository;
+        this.orderService = orderService;
+        this.eventPublisher = eventPublisher;
+        this.paymentGateway = paymentGateway;
+        this.meterRegistry = meterRegistry;
+    }
+
 
     private void publishPaymentEvent(Long orderId, NotificationType type){
         Long customerId = orderService.getOrderById(orderId).getCustomerId();
@@ -51,11 +66,13 @@ public class PaymentService {
         return paymentRepository.findByOrderIdAndStatus(orderId, PaymentStatus.SUCCESS).isPresent();
     }
 
-    public PaymentService(PaymentRepository paymentRepository, OrderService orderService, ApplicationEventPublisher eventPublisher, PaymentGatewayClient paymentGateway){
-        this.paymentRepository = paymentRepository;
-        this.orderService = orderService;
-        this.eventPublisher = eventPublisher;
-        this.paymentGateway = paymentGateway;
+    private void countPayment(String result){
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                meterRegistry.counter("payments", "result", result).increment();
+            }
+        });
     }
 
     // Not @Transactional on purpose: the PENDING payment is saved (and committed) first, then the gateway is called with
@@ -114,6 +131,7 @@ public class PaymentService {
         payment.setStatus(PaymentStatus.SUCCESS);
         payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
+        countPayment("success");
         // Published first, so the customer hears "payment received" before "order confirmed"
         publishPaymentEvent(orderId, NotificationType.PAYMENT_SUCCESS);
         return mapToPaymentResponse(payment);
@@ -128,6 +146,7 @@ public class PaymentService {
         payment.setStatus(PaymentStatus.FAILED);
         payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
+        countPayment("failed");
         publishPaymentEvent(payment.getOrderId(), NotificationType.PAYMENT_FAILED);
         return mapToPaymentResponse(payment);
     }
@@ -138,6 +157,7 @@ public class PaymentService {
         payment.setStatus(PaymentStatus.REFUNDED);
         payment.setUpdatedAt(LocalDateTime.now());
         paymentRepository.save(payment);
+        countPayment("refunded");
         publishPaymentEvent(payment.getOrderId(), NotificationType.PAYMENT_REFUNDED);
         return mapToPaymentResponse(payment);
 
