@@ -4,6 +4,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -17,6 +19,7 @@ import java.util.UUID;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestIdFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(RequestIdFilter.class);
     private static final String HEADER = "X-Request-Id";
     // Same name as %X{requestId} in the logging pattern in application.yaml
     static final String MDC_KEY = "requestId";
@@ -33,6 +36,11 @@ public class RequestIdFilter extends OncePerRequestFilter {
         response.setHeader(HEADER, requestId);
         try{
             chain.doFilter(request, response);
+        } catch (RuntimeException | ServletException | IOException e) {
+            // Only exceptions that nothing handled reach here (the response will be a 500). The container logs them again
+            // after this filter has finished, when the id is already gone, so log once here while it is still set.
+            log.error("Unhandled exception for {} {}", request.getMethod(), request.getRequestURI(), e);
+            throw e;
         } finally {
             MDC.remove(MDC_KEY);
         }

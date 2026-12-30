@@ -1,19 +1,29 @@
 package com.ekjot.orderprocessing.filter;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RequestIdFilterTest {
+
+    private static final String ID_FORMAT = "[0-9a-f]{16}";
 
     private final RequestIdFilter filter = new RequestIdFilter();
 
@@ -25,7 +35,7 @@ class RequestIdFilterTest {
         }
         MockHttpServletResponse response = new MockHttpServletResponse();
         AtomicReference<String> seenInRequest = new AtomicReference<>();
-        FilterChain chain = (req, res) -> seenInRequest.set(MDC.get("requestId"));
+        FilterChain chain = (req, res) -> seenInRequest.set(MDC.get(RequestIdFilter.MDC_KEY));
 
         filter.doFilter(request, response, chain);
 
@@ -36,7 +46,7 @@ class RequestIdFilterTest {
     void generatesIdWhenHeaderMissing() throws Exception {
         String[] ids = run(null);
 
-        assertTrue(ids[0].matches("[0-9a-f]{16}"));
+        assertTrue(ids[0].matches(ID_FORMAT));
         assertEquals(ids[0], ids[1]);
     }
 
@@ -55,7 +65,7 @@ class RequestIdFilterTest {
         String[] tooLong = run("a".repeat(65));
 
         for (String[] ids : new String[][]{spaces, newline, tooLong}) {
-            assertTrue(ids[0].matches("[0-9a-f]{16}"));
+            assertTrue(ids[0].matches(ID_FORMAT));
             assertEquals(ids[0], ids[1]);
         }
     }
@@ -69,23 +79,44 @@ class RequestIdFilterTest {
     void clearsMdcAfterRequest() throws Exception {
         run("demo-123");
 
-        assertNull(MDC.get("requestId"));
+        assertNull(MDC.get(RequestIdFilter.MDC_KEY));
     }
 
     @Test
-    void clearsMdcEvenWhenTheRequestFails() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpServletResponse response = new MockHttpServletResponse();
+    void clearsMdcAndPassesOnTheErrorWhenTheRequestFails() {
         FilterChain failing = (req, res) -> {
             throw new IllegalStateException("boom");
         };
 
-        try {
-            filter.doFilter(request, response, failing);
-        } catch (Exception expected) {
-            // the filter lets the error pass; we only check the cleanup
-        }
+        assertThrows(IllegalStateException.class,
+                () -> filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), failing));
 
-        assertNull(MDC.get("requestId"));
+        assertNull(MDC.get(RequestIdFilter.MDC_KEY));
+    }
+
+    @Test
+    void logsUnhandledErrorWithTheRequestId() {
+        Logger filterLogger = (Logger) LoggerFactory.getLogger(RequestIdFilter.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        filterLogger.addAppender(appender);
+
+        try {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders/5");
+            request.addHeader("X-Request-Id", "demo-123");
+            FilterChain failing = (req, res) -> {
+                throw new ServletException("Request processing failed");
+            };
+
+            assertThrows(ServletException.class,
+                    () -> filter.doFilter(request, new MockHttpServletResponse(), failing));
+
+            List<ILoggingEvent> events = appender.list;
+            assertEquals(1, events.size());
+            assertEquals(Level.ERROR, events.get(0).getLevel());
+            assertEquals("demo-123", events.get(0).getMDCPropertyMap().get(RequestIdFilter.MDC_KEY));
+        } finally {
+            filterLogger.detachAppender(appender);
+        }
     }
 }
