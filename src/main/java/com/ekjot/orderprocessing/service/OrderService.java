@@ -32,6 +32,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -88,7 +89,13 @@ public class OrderService {
         order.setCreatedAt(time);
         order.setUpdatedAt(time);
 
-        for(CreateOrderItemRequest requestItem: request.getItems()){
+        // Each reservation locks its inventory row until commit. Taking the rows in product id order stops two
+        // orders for the same products from waiting on each other forever (deadlock)
+        List<CreateOrderItemRequest> requestItems = request.getItems().stream()
+                .sorted(Comparator.comparing(CreateOrderItemRequest::getProductId))
+                .toList();
+
+        for(CreateOrderItemRequest requestItem: requestItems){
             Long productId = requestItem.getProductId();
 
             Inventory inventoryRecord = inventoryService.reserveStock(productId, requestItem.getQuantity());
