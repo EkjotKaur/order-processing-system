@@ -9,3 +9,28 @@ services:
     container_name: order-redis
     ports:
       - "127.0.0.1:6379:6379"
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: order-prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    # Linux has no host.docker.internal by default (Docker Desktop on Mac/Windows does)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: order-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Set GRAFANA_ADMIN_PASSWORD in your shell or a git-ignored .env file; "admin" is only the local fallback.
+      # Grafana reads it only on the FIRST start with an empty grafana-data volume. Setting it later changes nothing:
+      # change the password in the Grafana profile page, or run "docker compose down -v" (this also deletes dashboards).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  grafana-data:

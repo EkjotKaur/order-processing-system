@@ -1,0 +1,4 @@
+# Run with --spring.profiles.active=dev (IntelliJ: Active profiles = dev). Never use in production: it logs personal data.
+logging:
+  level:
+    org.hibernate.orm.jdbc.bind: TRACE

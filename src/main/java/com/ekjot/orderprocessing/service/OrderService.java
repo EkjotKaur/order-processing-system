@@ -19,11 +19,15 @@ import com.ekjot.orderprocessing.exception.InvalidOrderStateException;
 import com.ekjot.orderprocessing.exception.OrderNotFoundException;
 import com.ekjot.orderprocessing.exception.ProductInactiveException;
 import com.ekjot.orderprocessing.repository.OrderRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,6 +40,17 @@ public class OrderService {
     private final InventoryService inventoryService;
     private final CustomerService customerService;
     private final ApplicationEventPublisher eventPublisher;
+
+    private final Counter ordersCreated;
+
+    public OrderService(OrderRepository orderRepository, InventoryService inventoryService, CustomerService customerService, ApplicationEventPublisher eventPublisher, MeterRegistry meterRegistry){
+        this.orderRepository = orderRepository;
+        this.inventoryService = inventoryService;
+        this.customerService = customerService;
+        this.eventPublisher = eventPublisher;
+
+        this.ordersCreated = Counter.builder("orders.created").description("Orders placed").register(meterRegistry);
+    }
 
     private ShippingAddress mapToShippingAddress(ShippingAddressRequest shippingAddressRequest){
         return new ShippingAddress(shippingAddressRequest.getName(), shippingAddressRequest.getPhone(), shippingAddressRequest.getLine1(), shippingAddressRequest.getLine2(), shippingAddressRequest.getCity(), shippingAddressRequest.getState(), shippingAddressRequest.getCountry(), shippingAddressRequest.getPincode());
@@ -54,14 +69,6 @@ public class OrderService {
             items.add(new OrderItemResponse(item.getProductId(), item.getProductName(), item.getQuantity(), item.getUnitPrice(), item.getDiscount(), item.getFinalPrice()));
         }
         return new OrderResponse(order.getId(), order.getCustomerId(), items, order.getStatus(), order.getTotalAmount(), order.getFulfillmentStatus(), mapToShippingAddressResponse(order.getShippingAddress()), order.getCreatedAt());
-    }
-
-
-    public OrderService(OrderRepository orderRepository, InventoryService inventoryService, CustomerService customerService, ApplicationEventPublisher eventPublisher){
-        this.orderRepository = orderRepository;
-        this.inventoryService = inventoryService;
-        this.customerService = customerService;
-        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -106,6 +113,14 @@ public class OrderService {
         order.setTotalAmount(totalPrice);
 
         orderRepository.save(order);
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit(){
+                ordersCreated.increment();
+            }
+        });
+
         eventPublisher.publishEvent(new OrderEvent(request.getCustomerId(), order.getId(), NotificationType.ORDER_CREATED));
         return mapToOrderResponse(order);
     }
